@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Google Drive File Manager</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Custom CSS -->
+    <style>
+        body {
+            padding-top: 40px;
+            background-color: #f8f9fa;
+        }
+        .container {
+            max-width: 600px;
+        }
+        h1 {
+            color: #0d6efd;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .card {
+            margin-bottom: 20px;
+        }
+        .btn-primary {
+            margin-top: 10px;
+        }
+        #uploadStatus {
+            margin-top: 15px;
+            font-weight: bold;
+            color: #198754; /* Success color */
+        }
+        #fileList {
+            margin-top: 20px;
+            list-style-type: none;
+            padding-left: 0;
+        }
+        #fileList li {
+            background-color: #e9ecef;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Google Drive File Manager</h1>
+
+        <!-- File Input for Uploading -->
+        <div class="card text-center">
+            <div class="card-body">
+                <h2 class="h4">Upload Files</h2>
+                <input type="file" id="fileInput" class="form-control" multiple>
+                <button id="uploadButton" class="btn btn-primary">Upload Files</button>
+                <p id="uploadStatus"></p>
+            </div>
+        </div>
+
+        <hr>
+
+        <!-- Section to List Uploaded Files -->
+        <div class="card">
+            <div class="card-body text-center">
+                <h2 class="h4">Uploaded Files</h2>
+                <button id="fetchFiles" class="btn btn-secondary">Show Uploaded Files</button>
+                <ul id="fileList" class="list-group"></ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS Bundle (including Popper.js) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // Function to upload files
+        document.getElementById('uploadButton').addEventListener('click', async () => {
+            const files = document.getElementById('fileInput').files;
+            const uploadStatus = document.getElementById('uploadStatus');
+            uploadStatus.textContent = '';
+
+            if (files.length === 0) {
+                alert('Please select at least one file to upload!');
+                return;
+            }
+
+            // Prepare FormData to send to the PHP backend
+            const formData = new FormData();
+            for (let i = 0; i < files.length; i++) {
+                formData.append('files[]', files[i]);  // Ensure array format for multiple files in PHP
+            }
+
+            try {
+                // Send the files to the PHP backend
+                const response = await fetch('api.php', {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                const result = await response.json();
+                uploadStatus.textContent = `Upload result: ${result.message}`;
+                console.log('Upload result:', result);
+
+                // Optionally, fetch the updated list of files
+                fetchFiles();
+            } catch (error) {
+                console.error('Error uploading files:', error);
+                uploadStatus.textContent = 'Error uploading files.';
+                uploadStatus.style.color = '#dc3545'; // Danger color for error
+            }
+        });
+
+        // Function to fetch and show the uploaded files
+        document.getElementById('fetchFiles').addEventListener('click', fetchFiles);
+
+        async function fetchFiles() {
+            const fileListElement = document.getElementById('fileList');
+            fileListElement.innerHTML = ''; // Clear previous list
+
+            try {
+                const response = await fetch('api.php?list=1');
+                const result = await response.json();
+
+                if (result.files && result.files.length > 0) {
+                    result.files.forEach(file => {
+                        const listItem = document.createElement('li');
+                        listItem.classList.add('list-group-item');
+
+                        // Create a download link
+                        const downloadLink = document.createElement('a');
+                        downloadLink.href = `api.php?download=${file.id}`;
+                        downloadLink.textContent = `Download ${file.name}`;
+                        downloadLink.target = '_blank';
+
+                        listItem.appendChild(downloadLink);
+                        fileListElement.appendChild(listItem);
+                    });
+                } else {
+                    fileListElement.innerHTML = '<li class="list-group-item">No files found.</li>';
+                }
+            } catch (error) {
+                console.error('Error fetching files:', error);
+                fileListElement.innerHTML = '<li class="list-group-item text-danger">Error fetching files.</li>';
+            }
+        }
+    </script>
+</body>
+</html>
